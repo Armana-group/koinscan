@@ -299,8 +299,15 @@ export default function FogataPoolPage() {
       const vhp = new Contract({ id: VHP_CONTRACT_ID, signer, provider, abi: utils.tokenAbi });
       const { operation: approveBurn } = await koin.functions.approve({ owner: user, spender: POB_CONTRACT_ID, value: koinAmount }, { onlyOperation: true });
       const { operation: approveTransfer } = await vhp.functions.approve({ owner: user, spender: poolId, value: (BigInt(vhpAmount) + BigInt(koinAmount)).toString() }, { onlyOperation: true });
+      const previousOperations = [approveBurn, approveTransfer];
+      if (depositToken === "koin") {
+        // After the PoB update, a pool cannot authorize a burn for an ordinary wallet. Burn directly in the user's transaction, then stake VHP.
+        const pob = new Contract({ id: POB_CONTRACT_ID, signer, provider, abi: abiPob });
+        const { operation: burn } = await pob.functions.burn({ token_amount: amount, burn_address: user, vhp_address: user }, { onlyOperation: true });
+        previousOperations.push(burn);
+      }
       const pool = new Contract({ id: poolId, signer, provider, abi: abiFogata2Pool });
-      return pool.functions.stake({ account: user, koin_amount: koinAmount, vhp_amount: vhpAmount }, { previousOperations: [approveBurn, approveTransfer] });
+      return pool.functions.stake({ account: user, koin_amount: "0", vhp_amount: amount }, { previousOperations });
     });
     setDepositAmount("");
   };
